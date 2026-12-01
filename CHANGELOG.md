@@ -1,3 +1,9 @@
+# v0.2.14
+
+- 修正 DuckDuckGo 搜尋結果的摘要配對：某筆沒有摘要時留空，不會把下一筆的摘要配到錯的網址；標題連結的 `href` 與 `class` 順序不同時也能辨識。
+- Tavily 改用官方指定的 `Authorization: Bearer` 標頭，沿用已儲存的搜尋金鑰。搜尋引擎偏好與聊天歷史不需遷移。
+- 完整離線回歸：724 項通過、3 項忽略。用 DuckDuckGo 公開回應重現並驗證缺摘要時的配對；Tavily 使用本機模擬，沒有使用真實金鑰。
+
 # v0.2.13
 
 - 在官方 OpenAI 端點選用 `gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.1-sol` 或 `gpt-6-astra` 時，聊天、工具回合與 Auto Compact 摘要直接使用公開 `/v1/responses`，避免 `/v1/chat/completions` 要求 `reasoning_effort: "none"`、模型卻不接受的衝突。既有金鑰、Provider、模型選擇及歷史不需遷移；MCP 逐次授權、其他 API 服務及 Opencode Go 不變。

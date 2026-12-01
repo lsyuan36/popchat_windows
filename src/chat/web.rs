@@ -376,7 +376,8 @@ impl WebBackend {
         let response = self
             .http
             .post(&self.endpoints.tavily)
-            .json(&json!({"api_key": key, "query": query, "max_results": 5}))
+            .bearer_auth(key)
+            .json(&json!({"query": query, "max_results": 5}))
             .send()
             .await
             .context("Tavily request failed")?;
@@ -516,54 +517,36 @@ fn decode_arguments(json: &str) -> std::collections::HashMap<String, String> {
 /// Anchors look like:
 /// `<a class="result__a" href="//duckduckgo.com/l/?uddg=<encoded>&rut=…">Title</a>`
 fn parse_ddg_results(html: &str) -> Vec<SearchHit> {
-    let mut links: Vec<(String, String)> = Vec::new();
-    let mut pos = 0;
-    while let Some(found) = html[pos..].find("class=\"result__a\"") {
-        let base = pos + found;
-        let Some(tag_end) = html[base..].find('>').map(|o| base + o) else {
-            break;
-        };
-        let Some(href) = attr_value(&html[base..tag_end], "href") else {
-            pos = tag_end + 1;
+    let mut starts = html
+        .match_indices("class=\"result__a\"")
+        .filter_map(|(class, _)| html[..class].rfind('<'))
+        .peekable();
+    let mut hits = Vec::new();
+    while let Some(start) = starts.next() {
+        // A result may lack a snippet. Never borrow one from the next result.
+        let end = starts.peek().copied().unwrap_or(html.len());
+        let Some((tag, content)) = html[start..end].split_once('>') else {
             continue;
         };
-        let text_start = tag_end + 1;
-        let Some(text_end) = html[text_start..].find("</a>").map(|o| text_start + o) else {
-            break;
+        let Some(href) = attr_value(tag, "href") else {
+            continue;
         };
-        let title = strip_html(&html[text_start..text_end]);
-        links.push((href, title));
-        pos = text_end + 4;
-        if pos >= html.len() {
-            break;
-        }
-    }
-    let mut snippets: Vec<String> = Vec::new();
-    let mut pos = 0;
-    while let Some(found) = html[pos..].find("class=\"result__snippet\"") {
-        let base = pos + found;
-        let Some(tag_end) = html[base..].find('>').map(|o| base + o) else {
-            break;
+        let Some((title, after_title)) = content.split_once("</a>") else {
+            continue;
         };
-        let text_start = tag_end + 1;
-        let Some(text_end) = html[text_start..].find("</a>").map(|o| text_start + o) else {
-            break;
-        };
-        snippets.push(strip_html(&html[text_start..text_end]));
-        pos = text_end + 4;
-        if pos >= html.len() {
-            break;
-        }
-    }
-    links
-        .into_iter()
-        .enumerate()
-        .map(|(i, (href, title))| SearchHit {
-            title,
+        let snippet = after_title
+            .split_once("class=\"result__snippet\"")
+            .and_then(|(_, snippet_tag)| snippet_tag.split_once('>'))
+            .and_then(|(_, snippet_body)| snippet_body.split_once("</a>"))
+            .map(|(text, _)| strip_html(text))
+            .unwrap_or_default();
+        hits.push(SearchHit {
+            title: strip_html(title),
             url: unwrap_ddg_url(&href),
-            snippet: snippets.get(i).cloned().unwrap_or_default(),
-        })
-        .collect()
+            snippet,
+        });
+    }
+    hits
 }
 
 fn attr_value(tag: &str, name: &str) -> Option<String> {
@@ -1191,7 +1174,8 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST")).and(path("/tavily"))
             .and(header("Content-Type", "application/json"))
-            .and(body_json(json!({"api_key": "test-tavily", "query": "中文 query", "max_results": 5})))
+            .and(header("Authorization", "Bearer test-tavily"))
+            .and(body_json(json!({"query": "中文 query", "max_results": 5})))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({"results": [
                 {"title": "Tavily hit", "url": "https://offline.example/t", "content": "real snippet"}
             ]}))).expect(1).mount(&server).await;
@@ -1673,20 +1657,25 @@ mod tests {
     }
 
     #[test]
-    fn ddg_parsing_unwraps_redirect_and_pairs_snippets() {
+    fn ddg_parsing_keeps_snippets_with_their_own_result_when_one_is_missing() {
         let html = r#"
         <html><body>
         <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage&rut=abc">Example Title</a>
         <a class="result__snippet" href="x">A snippet here</a>
-        <a class="result__a" href="https://direct.example/">Direct</a>
+        <a class="result__a" href="https://no-snippet.example/">No snippet</a>
+        <a href="https://direct.example/" class="result__a">Direct</a>
+        <a class="result__snippet" href="https://direct.example/">Direct snippet</a>
         </body></html>"#;
         let hits = parse_ddg_results(html);
-        assert_eq!(hits.len(), 2);
+        assert_eq!(hits.len(), 3);
         assert_eq!(hits[0].url, "https://example.com/page");
         assert_eq!(hits[0].title, "Example Title");
         assert_eq!(hits[0].snippet, "A snippet here");
-        assert_eq!(hits[1].url, "https://direct.example/");
+        assert_eq!(hits[1].url, "https://no-snippet.example/");
         assert_eq!(hits[1].snippet, "");
+        assert_eq!(hits[2].url, "https://direct.example/");
+        assert_eq!(hits[2].title, "Direct");
+        assert_eq!(hits[2].snippet, "Direct snippet");
     }
 
     #[test]

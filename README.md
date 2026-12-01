@@ -2,7 +2,7 @@
 
 輕量的 Windows 浮動 AI 聊天面板，以 **Rust + egui/eframe** 實作。
 
-**Windows 移植／維護：Evis Lai** · 目前版本：**0.2.13**
+**Windows 移植／維護：Evis Lai** · 目前版本：**0.2.14**
 
 > 本專案移植自 **Le Chen / lec77** 的 macOS 專案
 > **[lec77/PopChat](https://github.com/lec77/PopChat)**。
@@ -11,8 +11,9 @@
 
 ## 下載與啟動
 
-從 **[GitHub Releases](https://github.com/lsyuan36/popchat_windows/releases/tag/v0.2.13)**
-下載 **`PopChat-0.2.13-Windows-x64-Setup.exe`**（NSIS 安裝程式）。
+從 **[GitHub Releases](https://github.com/lsyuan36/popchat_windows/releases/tag/v0.2.14)**
+下載 **`PopChat-0.2.14-Windows-x64-Setup.exe`**（NSIS 安裝程式）。
+**0.2.14** 修正 DuckDuckGo 缺摘要時的結果配對，並將 Tavily 改為官方的 Bearer 驗證。
 **0.2.13** 讓 `gpt-6.2-sol` 等指定模型直接使用官方 `/v1/responses`，保留推理與工具，
 不再嘗試模型不支援的 `reasoning_effort: "none"`。不用改端點設定或重填 API 金鑰。
 **0.2.11** 修正工具活動的狀態：停止 MCP 時能區分「未送出」與「遠端結果未知」；
@@ -155,7 +156,7 @@ HTTP 首版僅支援手動 Bearer token，不提供自動 OAuth 登入。
 設定 → Skills → 管理技能／掃描來源，可讀取 OpenCode、Claude、Codex／共用 Agents
 的個人預設路徑，也可明確指定專案或自訂資料夾。新技能預設停用，需個別啟用；
 只先提供名稱與說明，模型需要時才載入全文與技能目錄內的文字參考檔。
-不修改其他工具設定，不自動執行技能腳本。詳見 [SKILLS.md](https://github.com/lsyuan36/popchat_windows/blob/v0.2.13/SKILLS.md)。
+不修改其他工具設定，不自動執行技能腳本。詳見 [SKILLS.md](https://github.com/lsyuan36/popchat_windows/blob/v0.2.14/SKILLS.md)。
 **0.2.4 及更早版本不含 Skills 設定，需升級至 0.2.6。**
 
 ## 資料與隱私

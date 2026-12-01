@@ -1,4 +1,4 @@
-# MCP Client（0.2.13）
+# MCP Client（0.2.14）
 
 ## 0.2.13：按模型選擇 OpenAI API
 
